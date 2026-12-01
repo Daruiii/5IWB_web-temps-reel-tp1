@@ -25,3 +25,7 @@ export type Order = {
 export type OrderEventName = "order-created" | "order-status-changed" | "order-cancelled";
 
 export type StockEventName = "stock-changed";
+
+export type StoredEvent =
+  | { id: number; name: OrderEventName; orderId: Order["id"]; payload: Order; createdAt: string }
+  | { id: number; name: StockEventName; orderId: null; payload: Product; createdAt: string };

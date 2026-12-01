@@ -1,6 +1,6 @@
 import { listOrders, listProducts, listUsers, nextId, runExclusive, saveOrders, saveProducts } from "./db";
+import { findShippedAt, recordOrderEvent, recordStockEvent } from "./events";
 import { HttpError } from "./http-error";
-import { broadcastOrder, broadcastStock } from "./sse";
 import { isNextStatus, isStatus } from "./status";
 import type { Order, Product, Status } from "./types";
 
@@ -54,8 +54,8 @@ export function createOrder(body: unknown): Promise<Order> {
     await saveProducts(products);
     await saveOrders([...orders, order]);
 
-    broadcastOrder("order-created", order);
-    broadcastStock(product);
+    await recordOrderEvent("order-created", order);
+    await recordStockEvent(product);
     return order;
   });
 }
@@ -72,8 +72,8 @@ async function cancel(order: Order, orders: Order[]): Promise<Order> {
   await saveProducts(products);
   await saveOrders(orders);
 
-  broadcastOrder("order-cancelled", order);
-  broadcastStock(product);
+  await recordOrderEvent("order-cancelled", order);
+  await recordStockEvent(product);
   return order;
 }
 
@@ -83,7 +83,7 @@ async function advance(order: Order, orders: Order[], requested: Status): Promis
   }
   order.status = requested;
   await saveOrders(orders);
-  broadcastOrder("order-status-changed", order);
+  await recordOrderEvent("order-status-changed", order);
 
   if (requested === "shipped") scheduleDelivery(order.id, DELIVERY_DELAY_MS);
   return order;
@@ -116,4 +116,13 @@ function scheduleDelivery(orderId: Order["id"], delayMs: number): void {
   setTimeout(() => {
     deliverIfStillShipped(orderId).catch((error: unknown) => console.error(`Livraison ${orderId} échouée`, error));
   }, delayMs);
+}
+
+export async function resumeDeliveries(): Promise<void> {
+  const orders = await listOrders();
+  for (const order of orders.filter((candidate) => candidate.status === "shipped")) {
+    const shippedAt = await findShippedAt(order.id);
+    const elapsedMs = shippedAt ? Date.now() - new Date(shippedAt).getTime() : DELIVERY_DELAY_MS;
+    scheduleDelivery(order.id, Math.max(0, DELIVERY_DELAY_MS - elapsedMs));
+  }
 }

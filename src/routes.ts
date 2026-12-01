@@ -1,8 +1,10 @@
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { listOrders, listProducts, listUsers } from "./db";
+import { findEventsAfter, findLastEventId } from "./events";
 import { HttpError } from "./http-error";
 import { changeStatus, createOrder, findOrder } from "./orders";
 import { openStream, writeEvent } from "./sse";
+import type { StoredEvent } from "./types";
 
 type IdParams = { id: string };
 
@@ -10,6 +12,17 @@ function parseId(raw: string): number {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, `Identifiant invalide : ${raw}`);
   return id;
+}
+
+function parseLastEventId(request: Pick<Request, "header">): number | null {
+  const header = request.header("Last-Event-ID");
+  if (header === undefined) return null;
+  const lastEventId = Number(header);
+  return Number.isInteger(lastEventId) && lastEventId >= 0 ? lastEventId : null;
+}
+
+function replay(response: Response, events: StoredEvent[]): void {
+  for (const event of events) writeEvent(response, event.name, event.payload, event.id);
 }
 
 export const apiRouter = Router();
@@ -40,12 +53,24 @@ apiRouter.patch("/orders/:id", async (request: Request<IdParams, unknown, unknow
   response.json(await changeStatus(parseId(request.params.id), status));
 });
 
-apiRouter.get("/events", (_request, response) => {
+apiRouter.get("/events", async (request, response) => {
+  const lastEventId = parseLastEventId(request);
+  const missedEvents = lastEventId === null ? [] : await findEventsAfter(lastEventId, null);
+
   openStream(response, null);
+  replay(response, missedEvents);
 });
 
 apiRouter.get("/orders/:id/events", async (request: Request<IdParams>, response) => {
-  const order = await findOrder(parseId(request.params.id));
-  openStream(response, order.id);
-  writeEvent(response, "order-snapshot", order);
+  const orderId = parseId(request.params.id);
+  const lastEventId = parseLastEventId(request);
+  const [order, missedEvents, currentEventId] = await Promise.all([
+    findOrder(orderId),
+    lastEventId === null ? Promise.resolve([]) : findEventsAfter(lastEventId, orderId),
+    findLastEventId(),
+  ]);
+
+  openStream(response, orderId);
+  if (lastEventId === null) writeEvent(response, "order-snapshot", order, currentEventId);
+  replay(response, missedEvents);
 });

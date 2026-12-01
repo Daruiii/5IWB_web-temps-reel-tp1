@@ -1,5 +1,5 @@
 import type { Response } from "express";
-import type { Order, OrderEventName, Product } from "./types";
+import type { Order, StoredEvent } from "./types";
 
 const RETRY_DELAY_MS = 5_000;
 const HEARTBEAT_INTERVAL_MS = 15_000;
@@ -33,22 +33,15 @@ export function openStream(response: Response, orderId: Order["id"] | null): Sub
   return subscriber;
 }
 
-export function writeEvent(response: Response, name: string, data: unknown): void {
-  response.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
+export function writeEvent(response: Response, name: string, data: unknown, id?: number): void {
+  const idLine = id === undefined ? "" : `id: ${id}\n`;
+  response.write(`${idLine}event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
-function broadcast(name: string, orderId: Order["id"] | null, data: Order | Product): void {
+export function broadcast(event: StoredEvent): void {
   for (const subscriber of subscribers) {
-    if (subscriber.orderId !== null && subscriber.orderId !== orderId) continue;
+    if (subscriber.orderId !== null && subscriber.orderId !== event.orderId) continue;
 
-    writeEvent(subscriber.response, name, data);
+    writeEvent(subscriber.response, event.name, event.payload, event.id);
   }
-}
-
-export function broadcastOrder(name: OrderEventName, order: Order): void {
-  broadcast(name, order.id, order);
-}
-
-export function broadcastStock(product: Product): void {
-  broadcast("stock-changed", null, product);
 }

@@ -2,6 +2,7 @@ import path from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { seedIfEmpty } from "./db";
 import { HttpError } from "./http-error";
+import { resumeDeliveries } from "./orders";
 import { apiRouter } from "./routes";
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -21,6 +22,7 @@ function handleError(error: unknown, _request: Request, response: Response, _nex
 
 async function start(): Promise<void> {
   await seedIfEmpty();
+  await resumeDeliveries();
 
   const app = express();
   app.use(express.json());
