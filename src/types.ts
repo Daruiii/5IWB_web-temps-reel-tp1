@@ -21,3 +21,7 @@ export type Order = {
   status: Status;
   createdAt: string;
 };
+
+export type OrderEventName = "order-created" | "order-status-changed" | "order-cancelled";
+
+export type StockEventName = "stock-changed";

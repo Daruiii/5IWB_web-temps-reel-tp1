@@ -2,6 +2,7 @@ import { Router, type Request } from "express";
 import { listOrders, listProducts, listUsers } from "./db";
 import { HttpError } from "./http-error";
 import { changeStatus, createOrder, findOrder } from "./orders";
+import { openStream, writeEvent } from "./sse";
 
 type IdParams = { id: string };
 
@@ -37,4 +38,14 @@ apiRouter.patch("/orders/:id", async (request: Request<IdParams, unknown, unknow
   const body = request.body;
   const status = typeof body === "object" && body !== null ? (body as Record<string, unknown>).status : undefined;
   response.json(await changeStatus(parseId(request.params.id), status));
+});
+
+apiRouter.get("/events", (_request, response) => {
+  openStream(response, null);
+});
+
+apiRouter.get("/orders/:id/events", async (request: Request<IdParams>, response) => {
+  const order = await findOrder(parseId(request.params.id));
+  openStream(response, order.id);
+  writeEvent(response, "order-snapshot", order);
 });

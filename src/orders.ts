@@ -1,5 +1,6 @@
 import { listOrders, listProducts, listUsers, nextId, saveOrders, saveProducts } from "./db";
 import { HttpError } from "./http-error";
+import { broadcastOrder, broadcastStock } from "./sse";
 import { isNextStatus, isStatus } from "./status";
 import type { Order, Product, Status } from "./types";
 
@@ -51,6 +52,9 @@ export async function createOrder(body: unknown): Promise<Order> {
   const order: Order = { id: nextId(orders), ...input, status: "preparing", createdAt: new Date().toISOString() };
   await saveProducts(products);
   await saveOrders([...orders, order]);
+
+  broadcastOrder("order-created", order);
+  broadcastStock(product);
   return order;
 }
 
@@ -65,6 +69,9 @@ async function cancel(order: Order, orders: Order[]): Promise<Order> {
   order.status = "cancelled";
   await saveProducts(products);
   await saveOrders(orders);
+
+  broadcastOrder("order-cancelled", order);
+  broadcastStock(product);
   return order;
 }
 
@@ -74,6 +81,7 @@ async function advance(order: Order, orders: Order[], requested: Status): Promis
   }
   order.status = requested;
   await saveOrders(orders);
+  broadcastOrder("order-status-changed", order);
 
   if (requested === "shipped") scheduleDelivery(order.id, DELIVERY_DELAY_MS);
   return order;
