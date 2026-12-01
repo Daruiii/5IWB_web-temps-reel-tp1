@@ -1,7 +1,7 @@
 import { Router, type Request } from "express";
 import { listOrders, listProducts, listUsers } from "./db";
 import { HttpError } from "./http-error";
-import { createOrder, findOrder } from "./orders";
+import { changeStatus, createOrder, findOrder } from "./orders";
 
 type IdParams = { id: string };
 
@@ -31,4 +31,10 @@ apiRouter.get("/orders/:id", async (request: Request<IdParams>, response) => {
 
 apiRouter.post("/orders", async (request: Request<IdParams, unknown, unknown>, response) => {
   response.status(201).json(await createOrder(request.body));
+});
+
+apiRouter.patch("/orders/:id", async (request: Request<IdParams, unknown, unknown>, response) => {
+  const body = request.body;
+  const status = typeof body === "object" && body !== null ? (body as Record<string, unknown>).status : undefined;
+  response.json(await changeStatus(parseId(request.params.id), status));
 });
