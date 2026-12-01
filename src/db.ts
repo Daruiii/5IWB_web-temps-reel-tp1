@@ -35,3 +35,11 @@ export const saveOrders = (orders: Order[]): Promise<void> => db.push("/orders",
 export function nextId(items: { id: number }[]): number {
   return items.reduce((maxId, item) => Math.max(maxId, item.id), 0) + 1;
 }
+
+let pendingWrite: Promise<unknown> = Promise.resolve();
+
+export function runExclusive<T>(task: () => Promise<T>): Promise<T> {
+  const result = pendingWrite.then(task);
+  pendingWrite = result.catch(() => undefined);
+  return result;
+}

@@ -1,4 +1,4 @@
-import { listOrders, listProducts, listUsers, nextId, saveOrders, saveProducts } from "./db";
+import { listOrders, listProducts, listUsers, nextId, runExclusive, saveOrders, saveProducts } from "./db";
 import { HttpError } from "./http-error";
 import { broadcastOrder, broadcastStock } from "./sse";
 import { isNextStatus, isStatus } from "./status";
@@ -36,26 +36,28 @@ export async function findOrder(orderId: Order["id"]): Promise<Order> {
   return order;
 }
 
-export async function createOrder(body: unknown): Promise<Order> {
+export function createOrder(body: unknown): Promise<Order> {
   const input = parseOrderInput(body);
 
-  const [users, products, orders] = await Promise.all([listUsers(), listProducts(), listOrders()]);
-  if (!users.some((user) => user.id === input.userId)) {
-    throw new HttpError(404, `Utilisateur ${input.userId} introuvable`);
-  }
-  const product = findProduct(products, input.productId);
-  if (product.stock < input.quantity) {
-    throw new HttpError(409, `Stock insuffisant pour ${product.name} : ${product.stock} disponible(s)`);
-  }
+  return runExclusive(async () => {
+    const [users, products, orders] = await Promise.all([listUsers(), listProducts(), listOrders()]);
+    if (!users.some((user) => user.id === input.userId)) {
+      throw new HttpError(404, `Utilisateur ${input.userId} introuvable`);
+    }
+    const product = findProduct(products, input.productId);
+    if (product.stock < input.quantity) {
+      throw new HttpError(409, `Stock insuffisant pour ${product.name} : ${product.stock} disponible(s)`);
+    }
 
-  product.stock -= input.quantity;
-  const order: Order = { id: nextId(orders), ...input, status: "preparing", createdAt: new Date().toISOString() };
-  await saveProducts(products);
-  await saveOrders([...orders, order]);
+    product.stock -= input.quantity;
+    const order: Order = { id: nextId(orders), ...input, status: "preparing", createdAt: new Date().toISOString() };
+    await saveProducts(products);
+    await saveOrders([...orders, order]);
 
-  broadcastOrder("order-created", order);
-  broadcastStock(product);
-  return order;
+    broadcastOrder("order-created", order);
+    broadcastStock(product);
+    return order;
+  });
 }
 
 async function cancel(order: Order, orders: Order[]): Promise<Order> {
@@ -87,23 +89,27 @@ async function advance(order: Order, orders: Order[], requested: Status): Promis
   return order;
 }
 
-export async function changeStatus(orderId: Order["id"], requested: unknown): Promise<Order> {
+export function changeStatus(orderId: Order["id"], requested: unknown): Promise<Order> {
   if (!isStatus(requested)) {
     throw new HttpError(400, "status doit valoir preparing, shipped, delivered ou cancelled");
   }
 
-  const orders = await listOrders();
-  const order = orders.find((candidate) => candidate.id === orderId);
-  if (!order) throw new HttpError(404, `Commande ${orderId} introuvable`);
+  return runExclusive(async () => {
+    const orders = await listOrders();
+    const order = orders.find((candidate) => candidate.id === orderId);
+    if (!order) throw new HttpError(404, `Commande ${orderId} introuvable`);
 
-  return requested === "cancelled" ? cancel(order, orders) : advance(order, orders, requested);
+    return requested === "cancelled" ? cancel(order, orders) : advance(order, orders, requested);
+  });
 }
 
-async function deliverIfStillShipped(orderId: Order["id"]): Promise<void> {
-  const orders = await listOrders();
-  const order = orders.find((candidate) => candidate.id === orderId);
-  if (order?.status !== "shipped") return;
-  await advance(order, orders, "delivered");
+function deliverIfStillShipped(orderId: Order["id"]): Promise<void> {
+  return runExclusive(async () => {
+    const orders = await listOrders();
+    const order = orders.find((candidate) => candidate.id === orderId);
+    if (order?.status !== "shipped") return;
+    await advance(order, orders, "delivered");
+  });
 }
 
 function scheduleDelivery(orderId: Order["id"], delayMs: number): void {
