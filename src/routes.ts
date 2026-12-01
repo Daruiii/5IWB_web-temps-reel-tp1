@@ -1,0 +1,34 @@
+import { Router, type Request } from "express";
+import { listOrders, listProducts, listUsers } from "./db";
+import { HttpError } from "./http-error";
+import { createOrder, findOrder } from "./orders";
+
+type IdParams = { id: string };
+
+function parseId(raw: string): number {
+  const id = Number(raw);
+  if (!Number.isInteger(id) || id <= 0) throw new HttpError(400, `Identifiant invalide : ${raw}`);
+  return id;
+}
+
+export const apiRouter = Router();
+
+apiRouter.get("/users", async (_request, response) => {
+  response.json(await listUsers());
+});
+
+apiRouter.get("/products", async (_request, response) => {
+  response.json(await listProducts());
+});
+
+apiRouter.get("/orders", async (_request, response) => {
+  response.json(await listOrders());
+});
+
+apiRouter.get("/orders/:id", async (request: Request<IdParams>, response) => {
+  response.json(await findOrder(parseId(request.params.id)));
+});
+
+apiRouter.post("/orders", async (request: Request<IdParams, unknown, unknown>, response) => {
+  response.status(201).json(await createOrder(request.body));
+});
