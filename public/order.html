@@ -1,30 +1,30 @@
 <!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Suivi de commande</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <main>
-    <p><a href="/">← Toutes les commandes</a></p>
-    <h1 id="title">Suivi de commande</h1>
-    <p class="muted" id="summary"></p>
-    <p>Statut : <span id="status">—</span></p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Suivi de commande</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <p><a href="/">← Toutes les commandes</a></p>
+      <h1 id="title">Suivi de commande</h1>
+      <p class="muted" id="summary"></p>
+      <p>Statut : <span id="status">—</span></p>
 
-    <ol class="steps" id="steps">
-      <li data-status="preparing">En préparation</li>
-      <li data-status="shipped">Expédiée</li>
-      <li data-status="delivered">Livrée</li>
-    </ol>
+      <ol class="steps" id="steps">
+        <li data-status="preparing">En préparation</li>
+        <li data-status="shipped">Expédiée</li>
+        <li data-status="delivered">Livrée</li>
+      </ol>
 
-    <p class="connection" id="connection">Connexion au suivi…</p>
+      <p class="connection" id="connection">Connexion au suivi…</p>
 
-    <h2>Événements reçus</h2>
-    <ul class="log" id="log"></ul>
-  </main>
-  <script src="/status.js"></script>
-  <script src="/order.js"></script>
-</body>
+      <h2>Événements reçus</h2>
+      <ul class="log" id="log"></ul>
+    </main>
+    <script src="/status.js"></script>
+    <script src="/order.js"></script>
+  </body>
 </html>

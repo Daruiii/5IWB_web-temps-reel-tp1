@@ -1,39 +1,63 @@
 <!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Boutique — commandes</title>
-  <link rel="stylesheet" href="/style.css">
-</head>
-<body>
-  <main>
-    <h1>Commandes de la boutique</h1>
-    <p class="connection" id="connection">Connexion au flux…</p>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Boutique — commandes</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Commandes de la boutique</h1>
+      <p class="connection" id="connection">Connexion au flux…</p>
 
-    <h2>Stock</h2>
-    <table>
-      <thead><tr><th>Produit</th><th>Stock</th></tr></thead>
-      <tbody id="products"></tbody>
-    </table>
+      <h2>Stock</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Produit</th>
+              <th class="number">Stock</th>
+            </tr>
+          </thead>
+          <tbody id="products"></tbody>
+        </table>
+      </div>
 
-    <h2>Nouvelle commande</h2>
-    <form id="order-form">
-      <label>Client <select name="userId" id="user-select"></select></label>
-      <label>Produit <select name="productId" id="product-select"></select></label>
-      <label>Quantité <input type="number" name="quantity" min="1" value="1"></label>
-      <button class="primary" type="submit">Commander</button>
-    </form>
-    <p class="error" id="form-error"></p>
+      <h2>Nouvelle commande</h2>
+      <form id="order-form">
+        <label
+          >Client
+          <select name="userId" id="user-select"></select
+        ></label>
+        <label
+          >Produit
+          <select name="productId" id="product-select"></select
+        ></label>
+        <label>Quantité <input type="number" name="quantity" min="1" value="1" /></label>
+        <button class="primary" type="submit">Commander</button>
+      </form>
+      <p class="error" id="form-error"></p>
 
-    <h2>Commandes</h2>
-    <table>
-      <thead><tr><th>N°</th><th>Client</th><th>Produit</th><th>Qté</th><th>Statut</th><th></th></tr></thead>
-      <tbody id="orders"></tbody>
-    </table>
-    <p class="error" id="action-error"></p>
-  </main>
-  <script src="/status.js"></script>
-  <script src="/index.js"></script>
-</body>
+      <h2>Commandes</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>N°</th>
+              <th>Client</th>
+              <th>Produit</th>
+              <th>Qté</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="orders"></tbody>
+        </table>
+      </div>
+      <p class="error" id="action-error"></p>
+    </main>
+    <script src="/status.js"></script>
+    <script src="/index.js"></script>
+  </body>
 </html>
