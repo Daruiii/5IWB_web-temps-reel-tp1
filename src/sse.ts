@@ -1,6 +1,9 @@
 import type { Response } from "express";
 import type { Order, OrderEventName, Product } from "./types";
 
+const RETRY_DELAY_MS = 5_000;
+const HEARTBEAT_INTERVAL_MS = 15_000;
+
 export type Subscriber = {
   response: Response;
   orderId: Order["id"] | null;
@@ -16,10 +19,16 @@ export function openStream(response: Response, orderId: Order["id"] | null): Sub
     "X-Accel-Buffering": "no",
   });
   response.flushHeaders();
+  response.write(`retry: ${RETRY_DELAY_MS}\n\n`);
 
   const subscriber: Subscriber = { response, orderId };
   subscribers.add(subscriber);
-  response.on("close", () => subscribers.delete(subscriber));
+
+  const heartbeat = setInterval(() => response.write(": ping\n\n"), HEARTBEAT_INTERVAL_MS);
+  response.on("close", () => {
+    clearInterval(heartbeat);
+    subscribers.delete(subscriber);
+  });
 
   return subscriber;
 }
