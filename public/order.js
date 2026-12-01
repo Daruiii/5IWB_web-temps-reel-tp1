@@ -9,6 +9,7 @@ const connection = document.getElementById("connection");
 const log = document.getElementById("log");
 
 let products = [];
+let hasReceivedOrder = false;
 
 function renderSteps(status) {
   const currentIndex = STEPS.indexOf(status);
@@ -19,6 +20,7 @@ function renderSteps(status) {
 }
 
 function renderOrder(order) {
+  hasReceivedOrder = true;
   const productName = products.find((product) => product.id === order.productId)?.name ?? `produit #${order.productId}`;
   title.textContent = `Commande n° ${order.id}`;
   summary.textContent = `${order.quantity} × ${productName}, passée le ${new Date(order.createdAt).toLocaleString("fr-FR")}`;
@@ -43,8 +45,18 @@ function followOrder() {
       addLogLine(eventName, order);
     });
   }
+  source.addEventListener("end", () => {
+    source.close();
+    connection.textContent = "Commande terminée, suivi arrêté.";
+  });
   source.addEventListener("open", () => (connection.textContent = "Suivi en direct"));
-  source.addEventListener("error", () => (connection.textContent = "Connexion perdue, nouvel essai…"));
+  source.addEventListener("error", () => {
+    if (source.readyState === EventSource.CLOSED) {
+      connection.textContent = hasReceivedOrder ? "Suivi arrêté." : "Commande introuvable.";
+    } else {
+      connection.textContent = "Connexion perdue, nouvel essai dans 5 secondes…";
+    }
+  });
 
   window.addEventListener("pagehide", () => source.close());
 }

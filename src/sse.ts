@@ -1,4 +1,5 @@
 import type { Response } from "express";
+import { isFinalStatus } from "./status";
 import type { Order, StoredEvent } from "./types";
 
 const RETRY_DELAY_MS = 5_000;
@@ -38,10 +39,21 @@ export function writeEvent(response: Response, name: string, data: unknown, id?:
   response.write(`${idLine}event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
 }
 
+export function endStream(subscriber: Subscriber): void {
+  writeEvent(subscriber.response, "end", { orderId: subscriber.orderId });
+  subscriber.response.end();
+}
+
+export function isFinalOrderEvent(event: StoredEvent): boolean {
+  return event.orderId !== null && isFinalStatus(event.payload.status);
+}
+
 export function broadcast(event: StoredEvent): void {
   for (const subscriber of subscribers) {
     if (subscriber.orderId !== null && subscriber.orderId !== event.orderId) continue;
 
     writeEvent(subscriber.response, event.name, event.payload, event.id);
+
+    if (subscriber.orderId !== null && isFinalOrderEvent(event)) endStream(subscriber);
   }
 }

@@ -3,7 +3,8 @@ import { listOrders, listProducts, listUsers } from "./db";
 import { findEventsAfter, findLastEventId } from "./events";
 import { HttpError } from "./http-error";
 import { changeStatus, createOrder, findOrder } from "./orders";
-import { openStream, writeEvent } from "./sse";
+import { endStream, isFinalOrderEvent, openStream, writeEvent } from "./sse";
+import { isFinalStatus } from "./status";
 import type { StoredEvent } from "./types";
 
 type IdParams = { id: string };
@@ -70,7 +71,15 @@ apiRouter.get("/orders/:id/events", async (request: Request<IdParams>, response)
     findLastEventId(),
   ]);
 
-  openStream(response, orderId);
+  const alreadyFinished = isFinalStatus(order.status);
+  if (alreadyFinished && lastEventId !== null && missedEvents.length === 0) {
+    response.status(204).end();
+    return;
+  }
+
+  const subscriber = openStream(response, orderId);
   if (lastEventId === null) writeEvent(response, "order-snapshot", order, currentEventId);
   replay(response, missedEvents);
+
+  if (alreadyFinished || missedEvents.some(isFinalOrderEvent)) endStream(subscriber);
 });

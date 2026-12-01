@@ -14,3 +14,7 @@ export function isStatus(value: unknown): value is Status {
 export function isNextStatus(current: Status, requested: Status): boolean {
   return NEXT_STATUS[current] === requested;
 }
+
+export function isFinalStatus(status: Status): boolean {
+  return status === "delivered" || status === "cancelled";
+}
